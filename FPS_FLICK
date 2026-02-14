@@ -1,0 +1,121 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- ===== GUI =====
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.ResetOnSpawn = false
+
+-- Toggle Button
+local toggle = Instance.new("TextButton")
+toggle.Parent = gui
+toggle.Size = UDim2.fromScale(0.15,0.06)
+toggle.Position = UDim2.fromScale(0.02,0.15)
+toggle.BackgroundTransparency = 0.4
+toggle.BackgroundColor3 = Color3.fromRGB(20,20,20)
+toggle.Text = "TARGET : OFF"
+toggle.TextScaled = true
+toggle.TextColor3 = Color3.new(1,1,1)
+toggle.BorderSizePixel = 0
+
+local enabled = false
+
+-- Line
+local line = Instance.new("Frame")
+line.Parent = gui
+line.AnchorPoint = Vector2.new(0.5,1)
+line.Position = UDim2.fromScale(0.5,1)
+line.Size = UDim2.fromOffset(3,100)
+line.BorderSizePixel = 0
+line.Visible = false
+
+-- Circle
+local circle = Instance.new("Frame")
+circle.Parent = gui
+circle.Size = UDim2.fromOffset(60,60)
+circle.AnchorPoint = Vector2.new(0.5,0.5)
+circle.BackgroundTransparency = 1
+circle.Visible = false
+
+local stroke = Instance.new("UIStroke", circle)
+stroke.Thickness = 2
+
+local corner = Instance.new("UICorner", circle)
+corner.CornerRadius = UDim.new(1,0)
+
+-- ===== Find Nearest =====
+local function getNearest()
+	local char = player.Character
+	if not char then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	
+	local nearest
+	local shortest = math.huge
+	
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local dist = (plr.Character.HumanoidRootPart.Position - root.Position).Magnitude
+			if dist < shortest then
+				shortest = dist
+				nearest = plr.Character
+			end
+		end
+	end
+	
+	return nearest
+end
+
+-- ===== Render =====
+RunService.RenderStepped:Connect(function()
+	if not enabled then
+		line.Visible = false
+		circle.Visible = false
+		return
+	end
+	
+	local target = getNearest()
+	if not target then return end
+	
+	local hrp = target:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	
+	local pos, visible = camera:WorldToViewportPoint(hrp.Position)
+	
+	if visible then
+		line.Visible = true
+		circle.Visible = true
+		
+		line.BackgroundColor3 = Color3.fromRGB(0,255,0)
+		stroke.Color = Color3.fromRGB(0,255,0)
+		
+		local center = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
+		local targetPos = Vector2.new(pos.X,pos.Y)
+		
+		local distance = (targetPos - center).Magnitude
+		line.Size = UDim2.fromOffset(3,distance)
+		
+		local angle = math.atan2(targetPos.Y-center.Y,targetPos.X-center.X)
+		line.Rotation = math.deg(angle)+90
+		line.Position = UDim2.fromOffset(center.X,center.Y)
+		
+		circle.Position = UDim2.fromOffset(pos.X,pos.Y)
+	else
+		line.BackgroundColor3 = Color3.fromRGB(255,0,0)
+		stroke.Color = Color3.fromRGB(255,0,0)
+	end
+end)
+
+-- Toggle
+toggle.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	
+	if enabled then
+		toggle.Text = "TARGET : ON"
+	else
+		toggle.Text = "TARGET : OFF"
+	end
+end)
